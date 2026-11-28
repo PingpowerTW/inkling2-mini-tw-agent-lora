@@ -1,0 +1,15 @@
+# Large model weights & checkpoints (distributed via GitHub Releases v3.0.0)
+checkpoints/
+lora/*.gguf
+lora/*.tar.gz
+
+# Python / OS / Env artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.env
+*.log
+.DS_Store
+Thumbs.db
