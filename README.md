@@ -4,17 +4,20 @@
 
 本專案完整記錄從 **V1（踩坑）→ V2（去客服純淨化）→ V3（Agent 多輪工具 / Verification Gate / Code Mode）→ RTX 3060 21.82 tok/s + 97.3% Prompt Cache 實測調校** 的全過程。
 
-> 📦 **預訓練權重下載（FP16 GGUF LoRA + HF PEFT 備份）**：前往 **[GitHub Releases v3.0.0](https://github.com/PingpowerTW/inkling2-mini-tw-agent-lora/releases/tag/v3.0.0)** 下載 `inkling2-tw-7phase-v3-lora-f16.gguf`（33.4 MB，240 個 F16 張量）。
+> 📦 **預訓練權重下載（FP16 GGUF LoRA + HF PEFT 備份）**：
+> - **Rust / TypeScript / PHP + 7-Phase 版 (`v3.0.0`)**：前往 **[GitHub Releases v3.0.0](https://github.com/PingpowerTW/inkling2-mini-tw-agent-lora/releases/tag/v3.0.0)** 下載 `inkling2-tw-7phase-v3-lora-f16.gguf`（33.4 MB，240 個 F16 張量）。
+> - **ASP.NET Core / C# (.NET 8/9) 專項版（排除 7-Phase，`v3.1.0-aspnet`）**：前往 **[GitHub Releases v3.1.0-aspnet](https://github.com/PingpowerTW/inkling2-mini-tw-agent-lora/releases/tag/v3.1.0-aspnet)** 下載 `inkling2-tw-aspnet-lora-f16.gguf`（33.4 MB，240 個 F16 張量）。
 
 ---
 
-## 一、 演進歷程：從踩坑到專精（V1 → V2 → V3）
+## 一、 演進歷程：從踩坑到專精（V1 → V2 → V3 → ASP.NET C# 分支）
 
 | 版本 | 訓練資料重點 | 關鍵修正與實測觀察 |
 | :--- | :--- | :--- |
 | **V1** | 混入 PipBot 智慧客服 (`[FLEX_CARD]`) + HF 百科問答 + 7-Phase（120 筆） | 客服與百科說教腔稀釋工程語氣，Telegram 實測出現「`您好！😊✨ ... 我很樂意給您建議和協助`」的僵硬套話。 |
 | **V2** | 徹底移除客服與 HF 語料，純手工三合一（144 筆：`tw_partner_tone` + `Rust/TS/PHP` + `7-Phase/Hermes`），同步設計精簡版 `SOUL.inkling2.md` | 消除客服腔（Loss `1.4565` → `1.1281`）；修正詞彙表全局替換 `"配置"` / `"水平"` 的誤傷；發現單詞短訊仍偶爾輸出空 `【 】`。 |
-| **V3 (現行推薦)** | 接續 V2 HF LoRA 增量微調（120 筆）：加入 **24 筆多輪原生 `tool_calls` 軌跡**、Verification Gate、`/interview` `/plan` `/verify` 前綴、Code Mode 批量腳本與防幻覺樣本 | Loss 收斂至 **`1.2708`**；**10 題獨立 Hold-out 盲測 `** 違規=0｜空 【 】=0｜AI 客套詞=0`**，具備原生呼叫單次批次腳本與 MCP 3 次停損能力。 |
+| **V3 (現行全端推薦)** | 接續 V2 HF LoRA 增量微調（120 筆）：加入 **24 筆多輪原生 `tool_calls` 軌跡**、Verification Gate、`/interview` `/plan` `/verify` 前綴、Code Mode 批量腳本與防幻覺樣本 | Loss 收斂至 **`1.2708`**；**10 題獨立 Hold-out 盲測 `** 違規=0｜空 【 】=0｜AI 客套詞=0`**，具備原生呼叫單次批次腳本與 MCP 3 次停損能力。 |
+| **ASP.NET C# (`v3.1.0-aspnet`)** | 從原生基底獨立重練（120 筆 = 60 核心×2，**嚴格排除 7-Phase / Ponytail**）：Minimal API、`TypedResults`、EF Core `.AsNoTracking()` / N+1 / 交易鎖、Dapper、`IServiceScopeFactory`、`Channel<T>`、`FixedTimeEquals` + 24 筆 `dotnet test` / Serilog Code Mode / MCP 多輪軌跡 | Stage 1 Loss `1.3752` → Stage 2 Loss **`1.0065`**；**10 題 ASP.NET Hold-out 盲測 `** 違規=0｜空 【 】=0｜AI 客套詞=0`**。 |
 
 ---
 
@@ -66,7 +69,8 @@
 1. 更新並編譯 `llama.cpp`（2026/11/20 以後包含 `inkling2_loop` 之 `master`）。
 2. 下載基底 GGUF（如 `unsloth/Inkling-2-Mini-GGUF` 的 `UD-Q4_K_M` 或 `ggml-org/Inkling-2-Mini-GGUF` 的 `Q8_0` / `NVFP4`）與 [Release v3.0.0](https://github.com/PingpowerTW/inkling2-mini-tw-agent-lora/releases/tag/v3.0.0) 的 `inkling2-tw-7phase-v3-lora-f16.gguf` 放入 `lora/`。
 3. 執行對應啟動腳本（已預帶檔位 E `-ot`、`--fit off`、`-c 65536`、`--reasoning-format deepseek`）：
-   - Windows：[`deploy/run_pipbot_llm_rtx3060.bat`](deploy/run_pipbot_llm_rtx3060.bat)
+   - Windows（V3 Rust/TS/PHP）：[`deploy/run_pipbot_llm_rtx3060.bat`](deploy/run_pipbot_llm_rtx3060.bat)
+   - Windows（ASP.NET C# 專項）：[`deploy/run_aspnet_llm_rtx3060.bat`](deploy/run_aspnet_llm_rtx3060.bat)
    - Linux / WSL：[`deploy/run_pipbot_llm_rtx3060.sh`](deploy/run_pipbot_llm_rtx3060.sh)
    - Agent System Prompt 範本：[`deploy/SOUL.inkling2.md`](deploy/SOUL.inkling2.md)
 
@@ -78,6 +82,7 @@
   - [`config/tw_anti_ai_rules.json`](config/tw_anti_ai_rules.json)：台灣開發詞彙轉換表與去 AI 味黑名單
   - [`scripts/tw_anti_ai_linter.py`](scripts/tw_anti_ai_linter.py)：用語清洗、去 AI 廢話與 `**` 違規檢查
   - [`scripts/build_v2_dataset.py`](scripts/build_v2_dataset.py) / [`scripts/build_v3_precision_dataset.py`](scripts/build_v3_precision_dataset.py)：V2 與 Stage 3 資料集與 Hold-out 建置腳本
+  - [`scripts/build_aspnet_dataset.py`](scripts/build_aspnet_dataset.py)：ASP.NET Core / C# 純淨資料集（[`dataset/train_inkling2_aspnet.jsonl`](dataset/train_inkling2_aspnet.jsonl)）與盲測集（[`dataset/eval_inkling2_aspnet_holdout.jsonl`](dataset/eval_inkling2_aspnet_holdout.jsonl)）建置腳本
   - [`colab/train_inkling2_colab.py`](colab/train_inkling2_colab.py)：Colab 低顯存串流壓縮訓練＋FP16 GGUF 轉換核心腳本
 - **文件指南 (`docs/`)**：
   - [`01_INSTALL_AND_DEPLOY.md`](docs/01_INSTALL_AND_DEPLOY.md)：RTX 3060 安裝、64K Context 與 Systemd 部署指南
